@@ -8,23 +8,22 @@ export async function GET() {
   return NextResponse.json(products);
 }
 
-// FUNGSI DELETE PRODUK YANG SUDAH DIPERBAIKI
-export async function DELETE(request: Request) {
+export async function POST(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const body = await request.json();
 
-    if (id) {
-      // Dengan onDelete: Cascade di schema, ini akan menghapus produk 
-      // sekaligus semua booking terkait secara otomatis
-      await prisma.product.delete({
-        where: { id: parseInt(id) },
-      });
-      return NextResponse.json({ message: "Produk berhasil dihapus" });
-    }
-    return NextResponse.json({ message: "ID tidak ditemukan" }, { status: 400 });
+    const newProduct = await prisma.product.create({
+      data: {
+        nama: String(body.nama),
+        harga: Number(body.harga),
+        stok: Number(body.stok),
+        deskripsi: String(body.deskripsi),
+        gambar: String(body.gambar), // Simpan link URL langsung
+      },
+    });
+
+    return NextResponse.json(newProduct);
   } catch (error: any) {
-    console.error("EROR HAPUS PRODUK:", error.message);
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
 }

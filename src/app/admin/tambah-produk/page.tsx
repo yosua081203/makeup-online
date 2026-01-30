@@ -1,86 +1,72 @@
-import { prisma } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import fs from "fs/promises";
-import path from "path";
+"use client";
 
-export default function TambahProdukPage() {
-  async function handleCreateProduct(formData: FormData) {
-    "use server";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
-    const nama = formData.get("nama") as string;
-    const harga = parseFloat(formData.get("harga") as string);
-    const stok = parseInt(formData.get("stok") as string);
-    const deskripsi = formData.get("deskripsi") as string;
-    const file = formData.get("gambar") as File;
+export default function TambahProduk() {
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
 
-    if (!file || file.size === 0) {
-      throw new Error("Gambar harus diunggah");
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    const formData = new FormData(e.currentTarget);
+    const data = {
+      nama: formData.get("nama"),
+      harga: formData.get("harga"),
+      stok: formData.get("stok"),
+      deskripsi: formData.get("deskripsi"),
+      gambar: formData.get("gambar"), // Sekarang kita ambil link URL
+    };
+
+    try {
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      if (res.ok) {
+        alert("Produk Berhasil Ditambahkan!");
+        router.push("/");
+        router.refresh();
+      } else {
+        alert("Gagal menambahkan produk");
+      }
+    } catch (error) {
+      alert("Terjadi kesalahan koneksi");
+    } finally {
+      setIsLoading(false);
     }
-
-    // Proses Simpan Gambar ke folder public/uploads
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    const fileName = `${Date.now()}-${file.name}`;
-    const filePath = path.join(process.cwd(), "public/uploads", fileName);
-    
-    await fs.writeFile(filePath, buffer);
-    const gambarUrl = `/uploads/${fileName}`;
-
-    // Simpan ke Database
-    await prisma.product.create({
-      data: {
-        nama,
-        harga,
-        stok,
-        deskripsi,
-        gambar: gambarUrl,
-      },
-    });
-
-    revalidatePath("/");
-    redirect("/admin"); // Setelah sukses, kembali ke halaman utama admin
-  }
+  };
 
   return (
     <main className="min-h-screen bg-slate-50 p-8">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg p-10">
-        <h1 className="text-3xl font-bold text-slate-800 mb-8 text-center">Tambah Produk Makeup</h1>
+      <div className="max-w-xl mx-auto bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100">
+        <h1 className="text-3xl font-black text-slate-800 mb-8 uppercase italic">Tambah <span className="text-pink-600">Layanan</span></h1>
         
-        <form action={handleCreateProduct} className="space-y-5">
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Nama Produk</label>
-            <input name="nama" type="text" required className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-500 outline-none" placeholder="Contoh: Bridal Glam Makeup" />
-          </div>
-
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <input name="nama" type="text" placeholder="Nama Produk/Layanan" required className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-2 focus:ring-pink-500" />
+          
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Harga (Rp)</label>
-              <input name="harga" type="number" required className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-500 outline-none" placeholder="500000" />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Stok Barang</label>
-              <input name="stok" type="number" required className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-500 outline-none" placeholder="10" />
-            </div>
+            <input name="harga" type="number" placeholder="Harga (Rp)" required className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none" />
+            <input name="stok" type="number" placeholder="Jumlah Stok" required className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none" />
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Deskripsi Singkat</label>
-            <textarea name="deskripsi" required rows={4} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-500 outline-none" placeholder="Jelaskan keunggulan produk ini..."></textarea>
+          <textarea name="deskripsi" placeholder="Deskripsi Singkat" required rows={3} className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none"></textarea>
+          
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-slate-400 uppercase ml-2">Link URL Gambar</label>
+            <input name="gambar" type="text" placeholder="https://contoh.com/gambar-makeup.jpg" required className="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-2 focus:ring-pink-500" />
+            <p className="text-[10px] text-slate-400 ml-2">*Cari gambar di Google, Klik Kanan, pilih "Copy Image Address"</p>
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-2">Gambar Produk</label>
-            <input name="gambar" type="file" accept="image/*" required className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100" />
-          </div>
-
-          <div className="pt-4 flex gap-3">
-            <button type="submit" className="flex-1 bg-pink-500 text-white py-3 rounded-lg font-bold hover:bg-pink-600 transition shadow-lg">
-              Simpan Produk
+          <div className="flex gap-4 pt-4">
+            <button type="button" onClick={() => router.back()} className="flex-1 font-bold text-slate-400">Batal</button>
+            <button type="submit" disabled={isLoading} className="flex-[2] py-4 bg-pink-500 text-white font-black rounded-2xl shadow-lg shadow-pink-100 uppercase tracking-widest hover:bg-pink-600 transition-all">
+              {isLoading ? "Menyimpan..." : "Simpan Produk"}
             </button>
-            <a href="/admin" className="px-6 py-3 bg-slate-200 text-slate-700 rounded-lg font-bold hover:bg-slate-300 transition text-center">
-              Batal
-            </a>
           </div>
         </form>
       </div>
