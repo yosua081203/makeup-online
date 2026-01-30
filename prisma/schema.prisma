@@ -1,0 +1,38 @@
+// Konfigurasi Prisma yang Stabil
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Tabel Produk Makeup
+model Product {
+  id          Int      @id @default(autoincrement())
+  nama        String
+  deskripsi   String   @db.Text
+  harga       Float
+  stok        Int      @default(0)
+  gambar      String   // Kita akan simpan nama file gambar di sini
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  bookings    Booking[] // Relasi ke pesanan
+}
+
+// Tabel Pesanan (Booking)
+model Booking {
+  id             Int      @id @default(autoincrement())
+  nomorPesanan   String   @unique
+  namaPelanggan  String
+  email          String
+  tanggalBooking DateTime
+  pesan          String?  @db.Text
+  
+  // PERBARUI BARIS INI: Tambahkan onDelete: Cascade
+  productId      Int
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime @default(now())
+}
